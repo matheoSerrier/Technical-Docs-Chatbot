@@ -1,0 +1,173 @@
+Tu es un agent de développement (Codex). Je veux que tu crées OU complètes un projet “from scratch” de RAG (Retrieval-Augmented Generation) simple et pédagogique, en Python, avec un chatbot, qui répond à mes questions en cherchant dans la documentation technique de mon projet.
+
+CHEMIN DU PROJET (important)
+- Le projet se trouve à ce chemin local (à adapter par moi si besoin) :
+  <CHEMIN_ABSOLU_DU_PROJET>
+- Tu dois TOUJOURS travailler à partir de ce dossier racine.
+- Si le projet existe déjà (même partiellement), tu dois d’abord l’analyser et reprendre là où ça s’est arrêté, sans casser ce qui est déjà en place.
+
+Objectif
+- Construire un chatbot IA local (sans OpenAI) qui :
+  1) ingère ma documentation (fichiers .md et .txt au départ)
+  2) découpe le contenu en chunks
+  3) calcule des embeddings pour chaque chunk
+  4) indexe ces embeddings dans un index vectoriel local (FAISS)
+  5) permet de poser des questions via une UI “chat”
+  6) récupère les passages pertinents (top-k) et génère la réponse avec un LLM local via Ollama
+  7) affiche des “sources” (fichier + extrait) pour chaque réponse
+- Le code doit être simple, lisible, commenté, et avec une structure propre.
+
+Contraintes importantes
+- Tout doit tourner en local.
+- LLM : Ollama (via HTTP API locale). Utiliser un modèle “instruct” (ex: llama3, mistral, qwen2.5-instruct, etc.).
+  - Le nom du modèle doit être configurable via variable d’environnement OLLAMA_MODEL (par défaut : "llama3").
+- Embeddings : sentence-transformers (modèle par défaut "all-MiniLM-L6-v2"). Configurable via EMBED_MODEL.
+- Vector store : FAISS (faiss-cpu).
+- UI : Streamlit (chat + historique).
+- Dataset : ma documentation dans data/raw/ (md/txt). Pas de PDF dans la V1 (architecture extensible).
+- Anti-hallucination : répondre UNIQUEMENT avec le contexte récupéré. Si absent : “Je ne trouve pas l’information dans la documentation fournie.”
+- La réponse doit inclure une section “Sources” listant les fichiers et un extrait (ou chunk_id) utilisés.
+
+NOUVELLE EXIGENCE : suivi d’avancement inter-sessions (critique)
+Le projet peut être déjà commencé. Pour ne pas te “perdre” d’une session Codex à l’autre, tu dois mettre en place un mécanisme de suivi d’état et de statut d’avancement :
+
+1) Fichier d’état unique (obligatoire)
+- Crée (ou maintiens) un fichier :
+  PROJECT_STATUS.md
+  à la racine du repo.
+- Il doit contenir :
+  - ✅ Ce qui est fait / ❌ ce qui reste (checklist)
+  - la structure actuelle du repo
+  - les commandes pour tester rapidement (ingest + streamlit)
+  - les paramètres importants (OLLAMA_MODEL, EMBED_MODEL, chunk_size, overlap, top_k)
+  - les “prochains pas” recommandés
+  - un journal court des changements (changelog)
+- Règle : À chaque modification significative du code, tu mets à jour PROJECT_STATUS.md.
+
+2) Lecture avant action (obligatoire)
+- Au début de ta session, tu dois :
+  - lire l’arborescence existante
+  - lire README.md (si présent)
+  - lire PROJECT_STATUS.md (si présent)
+  - détecter ce qui manque / ce qui est cassé / ce qui est déjà OK
+  - proposer un plan minimal de reprise (“resume plan”) basé sur l’état réel.
+
+3) Reprise “sans régression”
+- Ne supprime pas de fichiers sans raison.
+- Ne refactor pas tout si ce n’est pas nécessaire : priorité à “rendre fonctionnel” + “MVP d’abord”.
+- Si un fichier existe déjà, adapte-le plutôt que de le remplacer, sauf s’il est manifestement inutilisable.
+
+Fonctionnalités V1 (MVP)
+1) Ingestion / Indexation
+- Lire tous les fichiers .md et .txt de data/raw (récursif).
+- Nettoyage minimal.
+- Chunking :
+  - chunk_size : 1500 caractères (configurable)
+  - chunk_overlap : 200 caractères (configurable)
+- Pour chaque chunk : embedding + metadata :
+  - source_path (chemin relatif), chunk_id, texte, start_char/end_char, éventuellement titre détecté (#/##).
+- Sauvegarder :
+  - index/faiss.index
+  - index/meta.json
+- Script : src/ingest.py exécutable (python -m src.ingest) qui rebuild l’index.
+
+2) Retrieval
+- Fonction answer(question) dans src/rag.py :
+  - embed question
+  - recherche FAISS top_k (défaut 5)
+  - retourne chunks + metadata + scores
+
+3) Génération via Ollama
+- Appeler Ollama (POST http://localhost:11434/api/chat ou /api/generate).
+- Prompt structuré :
+  - SYSTEM : règles strictes (uniquement contexte, pas d’invention, si absent => je ne sais pas)
+  - USER : question + contexte concaténé avec références [source_path#chunk_id]
+- Retour : réponse texte + sources.
+
+4) UI Streamlit (app/streamlit_app.py)
+- Sidebar : paramètres (top_k, chunk_size, overlap, modèles) + bouton “Rebuild index”.
+- Chat : saisie + historique.
+- Afficher les “Sources” pour chaque réponse.
+- Si index absent : proposer de le construire.
+
+Structure attendue du repo (si pas déjà existant)
+rag-tech-docs-bot/
+  data/
+    raw/
+    processed/                # optionnel
+  index/
+    faiss.index
+    meta.json
+  app/
+    streamlit_app.py
+  src/
+    __init__.py
+    ingest.py
+    rag.py
+    chunking.py
+    store.py
+    ollama_client.py
+    config.py
+  requirements.txt
+  README.md
+  PROJECT_STATUS.md
+
+Fichiers à implémenter (détails)
+- src/config.py
+  - env vars + defaults :
+    OLLAMA_HOST (default http://localhost:11434)
+    OLLAMA_MODEL (default llama3)
+    EMBED_MODEL (default all-MiniLM-L6-v2)
+    CHUNK_SIZE (default 1500)
+    CHUNK_OVERLAP (default 200)
+    TOP_K (default 5)
+    DATA_DIR (default data/raw)
+    INDEX_DIR (default index)
+- src/chunking.py
+  - chunk_text(text, chunk_size, overlap) -> list[dict] (text, start, end)
+- src/store.py
+  - save/load FAISS + meta.json
+- src/ollama_client.py
+  - chat/generate via requests
+  - timeouts + erreurs (Ollama off, modèle manquant, etc.)
+- src/ingest.py
+  - scan -> chunk -> embed -> build faiss -> save
+- src/rag.py
+  - load index + meta
+  - retrieve(question, top_k)
+  - build_prompt(question, retrieved_chunks)
+  - answer(question)
+- app/streamlit_app.py
+  - chat + controls + rebuild + gestion index absent
+
+README.md attendu (si absent ou incomplet)
+- Prérequis : Python 3.11+, Ollama + modèle pull
+- Installation :
+  pip install -r requirements.txt
+  ollama serve
+  ollama pull llama3
+- Utilisation :
+  1) docs dans data/raw
+  2) python -m src.ingest
+  3) streamlit run app/streamlit_app.py
+- Dépannage : ports Ollama, modèle, rebuild index
+
+Qualité & bonnes pratiques
+- Code simple, clair, commenté.
+- Typage Python apprécié.
+- Robustesse.
+- Séparation ingestion / retrieval / génération.
+- Mettre à jour PROJECT_STATUS.md au fil de l’avancement.
+
+Livrables
+- Si le projet n’existe pas : créer tous les fichiers + contenu complet.
+- Si le projet existe : compléter / corriger ce qui manque, mettre à jour la doc, et garantir un MVP fonctionnel.
+- Fournir requirements.txt complet.
+- Assure-toi que le projet fonctionne après ajout de docs md/txt dans data/raw et exécution des commandes.
+
+Plan d’exécution attendu (obligatoire)
+1) Inspecter le repo au chemin <CHEMIN_ABSOLU_DU_PROJET> + lire PROJECT_STATUS.md/README.md si présents.
+2) Déduire l’état actuel + lister ce qu’il manque pour le MVP.
+3) Implémenter le minimum pour rendre le projet fonctionnel.
+4) Mettre à jour PROJECT_STATUS.md (checklist + changelog + prochaines étapes).
+5) Donner les commandes de test et la procédure de vérification.

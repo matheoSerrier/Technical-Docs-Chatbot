@@ -1,0 +1,380 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentation Technique - RAG Tech Docs Bot</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #4f5d75;
+      --accent: #0f766e;
+      --line: #d7deea;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 100%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+      color: #0b1220;
+    }
+
+    h1 { font-size: 1.9rem; }
+    h2 { margin-top: 24px; font-size: 1.4rem; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    h3 { margin-top: 18px; font-size: 1.12rem; }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #d1fae5;
+      color: #065f46;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    ul, ol {
+      padding-left: 20px;
+      margin: 8px 0;
+    }
+
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      border: 1px solid #1f2a44;
+    }
+
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.92rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--line);
+    }
+
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef3fb;
+      color: #0f172a;
+    }
+
+    .muted { color: var(--muted); }
+    .ok { color: #166534; font-weight: 600; }
+    .warn { color: #b45309; font-weight: 600; }
+
+    footer {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      padding-bottom: 8px;
+    }
+
+    @media (max-width: 700px) {
+      .container { padding: 14px; }
+      h1 { font-size: 1.55rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Documentation Technique - RAG Tech Docs Bot</h1>
+      <p class="muted">
+        Projet Python local de <strong>Retrieval-Augmented Generation</strong> pour interroger une documentation technique
+        avec <strong>FAISS</strong> (index vectoriel), <strong>sentence-transformers</strong> (embeddings),
+        <strong>Ollama</strong> (LLM local) et <strong>Streamlit</strong> (UI chat).
+      </p>
+      <span class="badge">MVP local</span>
+      <span class="badge">Sans API cloud</span>
+      <span class="badge">Support md/txt/html/htm</span>
+    </header>
+
+    <section class="card">
+      <h2>1. Objectif et perimetre</h2>
+      <p>
+        L'application repond aux questions utilisateur en se basant uniquement sur les passages les plus pertinents de la documentation fournie.
+        La reponse inclut les <strong>sources</strong> utilisees (fichier + chunk + extrait).
+      </p>
+      <ul>
+        <li class="ok">Mode local complet: ingestion, indexation, retrieval et generation.</li>
+        <li class="ok">Anti-hallucination: fallback si contexte insuffisant.</li>
+        <li class="warn">V1 sans PDF (extension prevue en V2).</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. Architecture</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Pipeline ingestion</h3>
+          <ol>
+            <li>Scan recursif des fichiers dans <code>data/raw</code>.</li>
+            <li>Extraction texte brut (incluant parser HTML pour <code>.html/.htm</code>).</li>
+            <li>Chunking configurable (taille + overlap).</li>
+            <li>Embeddings via sentence-transformers.</li>
+            <li>Indexation dans FAISS + sauvegarde metadata JSON.</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>Pipeline question/reponse</h3>
+          <ol>
+            <li>Embedding de la question utilisateur.</li>
+            <li>Recherche vectorielle top-k dans FAISS.</li>
+            <li>Construction du prompt avec chunks references.</li>
+            <li>Generation via Ollama HTTP API locale.</li>
+            <li>Affichage de la reponse et des sources dans Streamlit.</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3>Schema logique</h3>
+        <pre><code>data/raw/*  --(scan + extract + chunk)-->  chunks
+chunks      --(embedder)--------------->  vectors
+vectors     --(FAISS)------------------>  index/faiss.index
+metadata    ---------------------------->  index/meta.json
+
+question    --(embedder)--------------->  query vector
+query       --(FAISS search top_k)----->  chunks pertinents
+chunks      --(prompt builder)--------->  Ollama /api/chat
+reponse     ---------------------------->  Streamlit + Sources</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Structure du projet</h2>
+      <div class="card">
+        <pre><code>Projet-IA/
+  app/
+    streamlit_app.py
+  data/
+    raw/
+    processed/
+  index/
+    faiss.index
+    meta.json
+  src/
+    __init__.py
+    chunking.py
+    config.py
+    ingest.py
+    ollama_client.py
+    rag.py
+    store.py
+  requirements.txt
+  README.md
+  PROJECT_STATUS.md
+  documentation-technique.html</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Modules Python</h2>
+      <div class="table-wrap card">
+        <table>
+          <thead>
+            <tr>
+              <th>Fichier</th>
+              <th>Role</th>
+              <th>Elements principaux</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>src/config.py</code></td>
+              <td>Configuration globale</td>
+              <td><code>Config.from_env()</code>, valeurs par defaut, creation des dossiers.</td>
+            </tr>
+            <tr>
+              <td><code>src/chunking.py</code></td>
+              <td>Decoupage de texte</td>
+              <td><code>chunk_text(text, chunk_size, overlap)</code> avec bornes <code>start/end</code>.</td>
+            </tr>
+            <tr>
+              <td><code>src/ingest.py</code></td>
+              <td>Ingestion + indexation</td>
+              <td>Scan des docs, extraction HTML, embeddings, FAISS, <code>meta.json</code>.</td>
+            </tr>
+            <tr>
+              <td><code>src/store.py</code></td>
+              <td>Persistence index</td>
+              <td><code>save_index</code>, <code>load_index</code>, <code>index_exists</code>.</td>
+            </tr>
+            <tr>
+              <td><code>src/ollama_client.py</code></td>
+              <td>Client LLM local</td>
+              <td>Appel <code>/api/chat</code>, gestion d'erreurs reseau/serveur.</td>
+            </tr>
+            <tr>
+              <td><code>src/rag.py</code></td>
+              <td>Moteur RAG</td>
+              <td><code>RAGEngine.retrieve()</code>, <code>build_prompt()</code>, <code>answer()</code>.</td>
+            </tr>
+            <tr>
+              <td><code>app/streamlit_app.py</code></td>
+              <td>Interface utilisateur</td>
+              <td>Chat, historique, sidebar config, bouton rebuild, affichage sources.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>5. Configuration (variables d'environnement)</h2>
+      <div class="table-wrap card">
+        <table>
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Defaut</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>OLLAMA_HOST</code></td><td><code>http://localhost:11434</code></td><td>URL de l'API Ollama locale.</td></tr>
+            <tr><td><code>OLLAMA_MODEL</code></td><td><code>llama3</code></td><td>Nom du modele instruct pour la generation.</td></tr>
+            <tr><td><code>EMBED_MODEL</code></td><td><code>all-MiniLM-L6-v2</code></td><td>Modele sentence-transformers pour embeddings.</td></tr>
+            <tr><td><code>CHUNK_SIZE</code></td><td><code>1500</code></td><td>Taille d'un chunk en caracteres.</td></tr>
+            <tr><td><code>CHUNK_OVERLAP</code></td><td><code>200</code></td><td>Chevauchement entre chunks consecutifs.</td></tr>
+            <tr><td><code>TOP_K</code></td><td><code>5</code></td><td>Nombre de chunks recuperes en retrieval.</td></tr>
+            <tr><td><code>DATA_DIR</code></td><td><code>data/raw</code></td><td>Dossier source de la documentation.</td></tr>
+            <tr><td><code>INDEX_DIR</code></td><td><code>index</code></td><td>Dossier des artefacts FAISS + metadata.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>6. Procedure d'execution</h2>
+      <div class="card">
+        <h3>Installation</h3>
+        <pre><code>python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt</code></pre>
+
+        <h3>Lancer Ollama</h3>
+        <pre><code>ollama serve
+ollama pull llama3
+ollama list</code></pre>
+
+        <h3>Indexer la documentation</h3>
+        <pre><code>python -m src.ingest</code></pre>
+
+        <h3>Lancer l'interface chat</h3>
+        <pre><code>streamlit run app/streamlit_app.py</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>7. Contrat de reponse et anti-hallucination</h2>
+      <div class="card">
+        <ul>
+          <li>Le system prompt impose une reponse uniquement basee sur le contexte recupere.</li>
+          <li>Si aucune information n'est trouvable dans les chunks, la reponse attendue est:<br />
+            <code>Je ne trouve pas l'information dans la documentation fournie.</code>
+          </li>
+          <li>Chaque reponse affiche une section <strong>Sources</strong> avec <code>source_path#chunk_id</code> et un extrait.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section>
+      <h2>8. Limites actuelles et evolutions</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Limites V1</h3>
+          <ul>
+            <li>Pas de tests automatises.</li>
+            <li>Pas de support PDF.</li>
+            <li>Pas de seuil minimum de score FAISS.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Roadmap recommandee</h3>
+          <ul>
+            <li>Ajouter tests unitaires/integration.</li>
+            <li>Ajouter score cutoff pour durcir le fallback.</li>
+            <li>Ajouter module d'extraction PDF.</li>
+            <li>Ajouter mode debug prompt/context dans UI.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>9. Depannage rapide</h2>
+      <ul>
+        <li><strong>Erreur import src dans Streamlit:</strong> deja corrige via ajout auto du root projet au <code>sys.path</code>.</li>
+        <li><strong>Erreur Ollama non joignable:</strong> verifier <code>ollama serve</code> et <code>OLLAMA_HOST</code>.</li>
+        <li><strong>Modele absent:</strong> executer <code>ollama pull llama3</code>.</li>
+        <li><strong>Index stale:</strong> reconstruire via <code>python -m src.ingest</code> ou bouton <code>Rebuild index</code>.</li>
+      </ul>
+    </section>
+
+    <footer>
+      Documentation generee pour le projet RAG Tech Docs Bot - mise a jour du 2026-03-05.
+    </footer>
+  </main>
+</body>
+</html>
